@@ -1,0 +1,51 @@
+name: APK Android
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "android/**"
+      - ".github/workflows/android.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.10.2"
+
+      - name: Clé de signature
+        env:
+          KEYSTORE_B64: ${{ secrets.APPELS_KEYSTORE_B64 }}
+        run: echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/appels.p12"
+
+      - name: Compilation
+        env:
+          APPELS_KEYSTORE: ${{ runner.temp }}/appels.p12
+          APPELS_KEY_PASS: ${{ secrets.APPELS_KEY_PASS }}
+        run: gradle assembleRelease --no-daemon --stacktrace
+
+      - name: Publication de l'APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp app/build/outputs/apk/release/app-release.apk appels.apk
+          gh release create "v1.${{ github.run_number }}" appels.apk \
+            --title "Mes appels 1.${{ github.run_number }}" \
+            --notes "Application Android compilée automatiquement. Sur le téléphone : télécharger appels.apk puis l'ouvrir pour l'installer." \
+            --latest
