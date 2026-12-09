@@ -42,7 +42,7 @@
 
   footer { position:fixed; left:0; right:0; bottom:0; padding:12px 16px calc(env(safe-area-inset-bottom) + 16px);
     background:linear-gradient(transparent, var(--bg) 30%); display:flex; flex-direction:column; align-items:center; gap:10px; }
-  #live { min-height:22px; color:var(--muted); font-style:italic; text-align:center; font-size:15px; }
+  #live { min-height:22px; max-width:520px; line-height:1.35; color:var(--muted); font-style:italic; text-align:center; font-size:15px; }
   #mic { width:84px; height:84px; border-radius:50%; border:0; background:#ef4444; color:#fff; font-size:36px;
     box-shadow:0 6px 20px rgba(239,68,68,.5); cursor:pointer; }
   #mic.on { animation: pulse 1s infinite; background:#dc2626; }
@@ -314,23 +314,49 @@ function openWho(call) {
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 const mic = document.getElementById('mic');
 const live = document.getElementById('live');
-let rec = null;
+const KEYBOARD_TIP = 'En attendant : touche le champ texte puis le micro 🎤 du clavier Samsung.';
+const SR_ERRORS = {
+  'not-allowed': 'Micro refusé. Dans Chrome : ⋮ › Paramètres › Paramètres des sites › Micro › autoriser efenzy.github.io.',
+  'service-not-allowed': 'Le service de dictée est bloqué. Vérifie que l’app « Google » est installée et activée, puis réessaie.',
+  'network': 'La dictée de Chrome a besoin d’internet. Vérifie la connexion.',
+  'audio-capture': 'Aucun micro disponible (une autre app l’utilise peut-être).',
+  'language-not-supported': 'Le français n’est pas disponible pour la dictée sur ce téléphone.',
+  'no-speech': 'Je n’ai rien entendu. Réessaie en parlant juste après avoir touché 🎤.',
+};
+const showLive = (msg, err) => { live.textContent = msg; live.style.color = err ? '#fca5a5' : ''; };
+let rec = null, clearTimer;
 mic.onclick = () => {
-  if (!SR) { toast('Dictée indisponible ici, tape la commande.'); document.getElementById('cmd').focus(); return; }
+  clearTimeout(clearTimer);
+  if (!SR) { showLive('Dictée non prise en charge par ce navigateur. Ouvre l’app dans Chrome. ' + KEYBOARD_TIP, true); return; }
   if (rec) { rec.stop(); return; }
+  let heard = '', handled = false, failed = false;
+  const finish = () => { if (!handled && heard) { handled = true; add(heard); } };
   rec = new SR();
   rec.lang = 'fr-FR';
   rec.interimResults = true;
+  rec.continuous = false;
+  rec.maxAlternatives = 1;
+  rec.onstart = () => showLive('J’écoute… parle maintenant');
   rec.onresult = e => {
+    // Sur Android, seul le dernier résultat est fiable (les précédents sont parfois répétés).
     const r = e.results[e.results.length - 1];
-    live.textContent = '« ' + r[0].transcript + ' »';
-    if (r.isFinal) add(r[0].transcript);
+    heard = r[0].transcript.trim();
+    showLive('« ' + heard + ' »');
+    if (r.isFinal) finish();
   };
-  rec.onerror = e => { if (e.error !== 'no-speech' && e.error !== 'aborted') toast('Micro : ' + e.error); };
-  rec.onend = () => { rec = null; mic.classList.remove('on'); setTimeout(() => live.textContent = '', 2500); };
-  rec.start();
-  mic.classList.add('on');
-  live.textContent = 'J’écoute…';
+  rec.onerror = e => {
+    if (e.error === 'aborted') return;
+    failed = true;
+    showLive((SR_ERRORS[e.error] || 'Erreur de dictée : ' + e.error + '.') + (e.error === 'no-speech' ? '' : ' ' + KEYBOARD_TIP), true);
+  };
+  rec.onend = () => {
+    rec = null; mic.classList.remove('on');
+    finish();   // Android termine parfois sans résultat « final » : on garde le dernier texte entendu.
+    if (!handled && !failed) showLive(SR_ERRORS['no-speech'], true);
+    clearTimer = setTimeout(() => showLive(''), failed || !handled ? 12000 : 2500);
+  };
+  try { rec.start(); mic.classList.add('on'); showLive('Démarrage du micro…'); }
+  catch (err) { rec = null; showLive('Impossible de démarrer la dictée : ' + err.message + ' ' + KEYBOARD_TIP, true); }
 };
 
 document.getElementById('typed').onsubmit = e => {
