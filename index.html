@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#111827">
+<title>Mes appels</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg">
+<style>
+  :root { color-scheme: dark; --bg:#111827; --fg:#f9fafb; --muted:#9ca3af; --card:#1f2937; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin:0; height:100%; background:var(--bg); color:var(--fg);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  body { display:flex; flex-direction:column; }
+  header { padding: calc(env(safe-area-inset-top) + 18px) 20px 8px; }
+  h1 { margin:0; font-size:26px; font-weight:700; }
+  #count { color:var(--muted); font-size:14px; margin-top:2px; }
+  main { flex:1; overflow-y:auto; padding:12px 16px 200px; display:flex; flex-direction:column; gap:12px; }
+  .empty { color:var(--muted); text-align:center; margin-top:18vh; line-height:1.6; padding:0 20px; }
+  .empty b { color:var(--fg); }
+
+  .call { border-radius:18px; overflow:hidden; box-shadow:0 4px 14px rgba(0,0,0,.35); animation: pop .25s ease-out; }
+  @keyframes pop { from { transform:scale(.92); opacity:0 } to { transform:none; opacity:1 } }
+  .call .top { display:flex; align-items:stretch; }
+  .call .main { flex:1; border:0; background:transparent; color:#fff; text-align:left;
+    padding:18px; cursor:pointer; font:inherit; display:flex; align-items:center; gap:14px; }
+  .call .ico { flex:none; width:46px; height:46px; border-radius:50%; background:rgba(255,255,255,.22);
+    display:grid; place-items:center; font-size:22px; }
+  .call .txt { min-width:0; }
+  .call .who { font-size:21px; font-weight:700; }
+  .call .about { font-size:16px; opacity:.95; }
+  .call .tel { font-size:13px; opacity:.85; margin-top:3px; }
+  .call .tel.missing { opacity:1; font-weight:600; text-decoration:underline; }
+  .call .side { display:flex; flex-direction:column; background:rgba(0,0,0,.18); }
+  .call .side button { flex:1; width:52px; border:0; background:transparent; color:#fff; font-size:20px; cursor:pointer; }
+  .call .side button + button { border-top:1px solid rgba(255,255,255,.18); }
+  .chips { display:flex; flex-wrap:wrap; gap:8px; padding:0 16px 16px 78px; }
+  .chip { border:0; border-radius:999px; padding:9px 14px; background:rgba(255,255,255,.93); color:#111827;
+    font:inherit; font-size:15px; font-weight:600; cursor:pointer; }
+  .chip.other { background:rgba(0,0,0,.25); color:#fff; }
+
+  footer { position:fixed; left:0; right:0; bottom:0; padding:12px 16px calc(env(safe-area-inset-bottom) + 16px);
+    background:linear-gradient(transparent, var(--bg) 30%); display:flex; flex-direction:column; align-items:center; gap:10px; }
+  #live { min-height:22px; color:var(--muted); font-style:italic; text-align:center; font-size:15px; }
+  #mic { width:84px; height:84px; border-radius:50%; border:0; background:#ef4444; color:#fff; font-size:36px;
+    box-shadow:0 6px 20px rgba(239,68,68,.5); cursor:pointer; }
+  #mic.on { animation: pulse 1s infinite; background:#dc2626; }
+  @keyframes pulse { 0%{box-shadow:0 0 0 0 rgba(239,68,68,.7)} 100%{box-shadow:0 0 0 22px rgba(239,68,68,0)} }
+  form { display:flex; gap:8px; width:100%; max-width:520px; }
+  form input { flex:1; padding:11px 14px; border-radius:12px; border:1px solid #374151; background:var(--card); color:var(--fg); font:inherit; }
+  form button { padding:0 16px; border-radius:12px; border:0; background:#374151; color:var(--fg); font:inherit; }
+
+  dialog { border:0; border-radius:18px; background:var(--card); color:var(--fg); width:min(92vw,420px); padding:22px; max-height:85vh; }
+  dialog::backdrop { background:rgba(0,0,0,.6); }
+  dialog h2 { margin:0 0 12px; font-size:19px; }
+  dialog .sec p { margin:12px 0 8px; color:var(--muted); font-size:14px; }
+  dialog input { width:100%; padding:12px; border-radius:10px; border:1px solid #374151; background:var(--bg); color:var(--fg); font:inherit; font-size:18px; }
+  dialog .opt { display:block; width:100%; text-align:left; padding:12px 14px; margin-bottom:8px; border-radius:10px;
+    border:1px solid #374151; background:var(--bg); color:var(--fg); font:inherit; cursor:pointer; }
+  dialog .opt.cur { border-color:#2563eb; }
+  dialog .opt.cur::after { content:" ✓"; color:#60a5fa; }
+  dialog .row { display:flex; gap:8px; margin-top:16px; }
+  dialog .row button { flex:1; padding:12px; border-radius:10px; border:0; font:inherit; font-weight:600; cursor:pointer; }
+  .wide { width:100%; padding:12px; border-radius:10px; border:0; font:inherit; font-weight:600; cursor:pointer; margin-top:4px; }
+  .primary { background:#2563eb; color:#fff; } .ghost { background:#374151; color:var(--fg); }
+
+  #toast { position:fixed; left:50%; bottom:190px; transform:translateX(-50%); background:#374151; color:#fff;
+    padding:10px 16px; border-radius:12px; font-size:15px; display:none; gap:14px; align-items:center; z-index:5;
+    max-width:92vw; }
+  #toast button { background:none; border:0; color:#93c5fd; font:inherit; font-weight:700; cursor:pointer; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Mes appels</h1>
+  <div id="count"></div>
+</header>
+
+<main id="list"></main>
+
+<footer>
+  <div id="live"></div>
+  <button id="mic" aria-label="Dicter une commande">🎤</button>
+  <form id="typed">
+    <input id="cmd" placeholder="ou tape : crée Chris pour béton" autocomplete="off">
+    <button>OK</button>
+  </form>
+</footer>
+
+<dialog id="dlg"><div id="dlgBody"></div></dialog>
+<div id="toast"><span id="toastMsg"></span><button id="toastBtn"></button></div>
+
+<script>
+// ================= Stockage local (reste sur le téléphone) =================
+const load = (k, d) => { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; };
+const save = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+let calls = load('calls', []);   // [{id, name, subject, contactId}]
+let book = load('book', null);   // [{id, label, tels:[], tel, aliases:[]}]  (contacts déjà utilisés)
+
+const norm = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+const cleanTel = t => t.replace(/[^\d+]/g, '').replace(/^\+33/, '0').replace(/^0033/, '0');
+const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+
+if (!book) {   // reprise des données de la première version
+  const old = load('contacts', {});
+  book = Object.entries(old).map(([k, v]) => ({ id: newId(), label: v.label, tels: [v.tel], tel: v.tel, aliases: [k] }));
+  calls.forEach(c => { const m = book.find(b => b.aliases.includes(norm(c.name))); c.contactId = m ? m.id : null; });
+  save('book', book); save('calls', calls); localStorage.removeItem('contacts');
+}
+const byId = id => book.find(b => b.id === id);
+
+const COLORS = ['#e4572e','#d97706','#16a34a','#2563eb','#9333ea','#db2777','#0d9488','#4f46e5','#b45309','#0891b2'];
+const colorFor = name => { let h = 0; for (const c of norm(name)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return COLORS[h % COLORS.length]; };
+const cap = s => s.replace(/(^|[\s-])(\p{L})/gu, (m, a, b) => a + b.toUpperCase());
+
+// ================= Compréhension de la phrase dictée =================
+// "crée Chris pour béton" -> { name: "Chris", subject: "béton" }
+const VERBS = /^(?:cr[ée]+e?r?|ajoute[rz]?|nouvel(?:le)?|appel(?:le|er|ez)?|rappel(?:le|er|ez)?|note[rz]?|il faut appeler)\s+/iu;
+const SEP = /\s+(?:pour|au sujet d(?:e|u|es)|à propos d(?:e|u|es)|a propos d(?:e|u|es)|concernant|par rapport (?:à|a)u?)\s+/iu;
+function parse(text) {
+  let t = text.trim().replace(/[.!?,;]+$/, '');
+  t = t.replace(VERBS, '').replace(/^(?:un appel (?:à|a)|appel (?:à|a))\s+/iu, '');
+  const m = SEP.exec(t);
+  const name = (m ? t.slice(0, m.index) : t).trim();
+  const subject = m ? t.slice(m.index + m[0].length).trim() : '';
+  if (!name) return null;
+  return { name: cap(name), subject };
+}
+
+// ================= Propositions de contacts =================
+// Version "sonore" d'un prénom, pour tolérer les erreurs de dictée (Kris = Chris, Stéfane = Stéphane…)
+const phon = s => norm(s).replace(/ph/g, 'f').replace(/[kq]/g, 'c').replace(/y/g, 'i').replace(/h/g, '')
+  .replace(/(.)\1+/g, '$1').replace(/[estx]+$/, '');
+function lev(a, b) {
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i]);
+  for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++)
+    d[i][j] = Math.min(d[i-1][j] + 1, d[i][j-1] + 1, d[i-1][j-1] + (a[i-1] === b[j-1] ? 0 : 1));
+  return d[a.length][b.length];
+}
+function tokenScore(s, t) {
+  if (s === t) return 90;
+  const ps = phon(s), pt = phon(t);
+  if (ps && ps === pt) return 75;                       // même son
+  if (ps.length >= 3 && pt.startsWith(ps)) return 55;   // Chris -> Christophe
+  if (pt.length >= 3 && ps.startsWith(pt)) return 50;
+  const d = lev(s, t);
+  if ((s.length >= 4 && d <= 1) || (s.length >= 7 && d <= 2)) return 45; // petite faute
+  return 0;
+}
+const words = s => norm(s).split(/[\s\-']+/).filter(Boolean);
+function score(spoken, ct) {
+  if (ct.aliases.includes(norm(spoken))) return 100;    // déjà utilisé avec ce nom exact
+  const known = [...words(ct.label), ...ct.aliases.flatMap(words)];
+  let min = 100;
+  for (const s of words(spoken)) min = Math.min(min, Math.max(0, ...known.map(t => tokenScore(s, t))));
+  return min;
+}
+const suggest = name => book.map(ct => ({ ct, s: score(name, ct) })).filter(x => x.s >= 45).sort((a, b) => b.s - a.s);
+// Contact choisi d'office seulement s'il n'y a aucune ambiguïté
+function autoPick(name) {
+  const c = suggest(name);
+  return c.length && c[0].s >= 90 && (c.length === 1 || c[1].s < 75) ? c[0].ct : null;
+}
+function assign(call, ct) {
+  const n = norm(call.name);
+  if (!ct.aliases.includes(n)) ct.aliases.push(n);
+  call.contactId = ct.id;
+  save('book', book); save('calls', calls);
+}
+function upsert(label, tels, chosen) {
+  const clean = tels.map(cleanTel);
+  let ct = book.find(b => norm(b.label) === norm(label) || b.tels.some(t => clean.includes(cleanTel(t))));
+  if (ct) {
+    for (const t of tels) if (!ct.tels.some(x => cleanTel(x) === cleanTel(t))) ct.tels.push(t);
+    ct.label = label;
+  } else {
+    ct = { id: newId(), label, tels: [...tels], aliases: [] };
+    book.push(ct);
+  }
+  ct.tel = chosen;
+  save('book', book);
+  return ct;
+}
+
+// ================= Petit utilitaire DOM =================
+function h(tag, attrs = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k.startsWith('on')) e[k] = v; else if (k === 'class') e.className = v; else e.setAttribute(k, v);
+  }
+  for (const k of kids.flat()) if (k != null && k !== false) e.append(k);
+  return e;
+}
+
+// ================= Affichage =================
+const list = document.getElementById('list');
+function render() {
+  document.getElementById('count').textContent =
+    calls.length ? `${calls.length} appel${calls.length > 1 ? 's' : ''} à faire` : '';
+  if (!calls.length) {
+    list.innerHTML = `<div class="empty">Aucun appel à faire.<br><br>Appuie sur 🎤 et dis par exemple :<br><b>« Crée Chris pour béton »</b></div>`;
+    return;
+  }
+  list.replaceChildren(...calls.map(c => {
+    const ct = byId(c.contactId);
+    const sugg = ct ? [] : suggest(c.name).map(x => x.ct);
+    const status = ct ? `${ct.label} · ${ct.tel}`
+      : sugg.length ? 'Qui est-ce ? Choisis ci-dessous' : 'Toucher pour choisir le contact';
+    return h('div', { class: 'call', style: `background:${colorFor(c.name)}` },
+      h('div', { class: 'top' },
+        h('button', { class: 'main', onclick: () => dial(c) },
+          h('span', { class: 'ico' }, '📞'),
+          h('span', { class: 'txt' },
+            h('div', { class: 'who' }, c.name),
+            c.subject ? h('div', { class: 'about' }, 'pour ' + c.subject) : null,
+            h('div', { class: 'tel' + (ct ? '' : ' missing') }, status))),
+        h('div', { class: 'side' },
+          h('button', { title: 'Appel fait', onclick: () => remove(c) }, '✓'),
+          h('button', { title: 'Changer de contact ou de numéro', onclick: () => openWho(c).then(render) }, '✎'))),
+      sugg.length > 0 && h('div', { class: 'chips' },
+        sugg.slice(0, 4).map(s => h('button', { class: 'chip', onclick: () => { assign(c, s); render(); } }, s.label)),
+        h('button', { class: 'chip other', onclick: () => openWho(c).then(render) }, 'Autre…')));
+  }));
+}
+
+// ================= Actions =================
+function add(text) {
+  const p = parse(text);
+  if (!p) return toast('Je n’ai pas compris le nom.');
+  const ct = autoPick(p.name);
+  calls.unshift({ id: newId(), ...p, contactId: ct ? ct.id : null });
+  save('calls', calls);
+  render();
+  const n = suggest(p.name).length;
+  toast(ct ? `Ajouté : ${p.name} → ${ct.label}`
+    : n ? `Ajouté : ${p.name}. Plusieurs contacts possibles, choisis.` : `Ajouté : ${p.name}`);
+}
+
+function remove(c) {
+  const i = calls.indexOf(c);
+  calls.splice(i, 1); save('calls', calls); render();
+  toast(`${c.name} retiré`, 'Annuler', () => { calls.splice(i, 0, c); save('calls', calls); render(); });
+}
+
+async function dial(c) {
+  let ct = byId(c.contactId);
+  if (!ct) { ct = await openWho(c); render(); }
+  if (ct) location.href = 'tel:' + ct.tel.replace(/[^\d+]/g, '');
+}
+
+// ================= Fenêtre « Qui est-ce ? » =================
+const dlg = document.getElementById('dlg');
+const body = document.getElementById('dlgBody');
+const fill = (...kids) => body.replaceChildren(...kids.flat().filter(k => k != null && k !== false));
+const hasPicker = 'contacts' in navigator && 'ContactsManager' in window;
+
+function openWho(call) {
+  return new Promise(resolve => {
+    let done = false;
+    const finish = ct => { if (done) return; done = true; dlg.close(); resolve(ct); };
+    dlg.onclose = () => finish(null);
+    const cur = byId(call.contactId);
+
+    const pickFromPhone = async () => {
+      try {
+        const [r] = await navigator.contacts.select(['name', 'tel'], { multiple: false });
+        if (!r) return;
+        const tels = [...new Set((r.tel || []).map(t => t.trim()).filter(Boolean))];
+        if (!tels.length) return toast('Ce contact n’a pas de numéro.');
+        chooseNumber((r.name && r.name[0]) || call.name, tels);
+      } catch (e) { toast('Répertoire indisponible : ' + e.message); }
+    };
+    const chooseNumber = (label, tels) => {
+      const use = t => { const ct = upsert(label, tels, t); assign(call, ct); finish(ct); };
+      if (tels.length === 1) return use(tels[0]);
+      fill(
+        h('h2', {}, `Quel numéro pour ${label} ?`),
+        tels.map(t => h('button', { class: 'opt', onclick: () => use(t) }, t)),
+        h('div', { class: 'row' }, h('button', { class: 'ghost', onclick: showMain }, 'Retour')));
+    };
+    const showMain = () => {
+      const sugg = suggest(call.name).map(x => x.ct).filter(ct => ct !== cur);
+      const telInput = h('input', { type: 'tel', inputmode: 'tel', placeholder: '06 12 34 56 78' });
+      fill(
+        h('h2', {}, cur ? `Contact pour « ${call.name} »` : `Qui est ${call.name} ?`),
+        cur && cur.tels.length > 1 && h('div', { class: 'sec' },
+          h('p', {}, `Numéro de ${cur.label}`),
+          cur.tels.map(t => h('button', { class: 'opt' + (t === cur.tel ? ' cur' : ''),
+            onclick: () => { cur.tel = t; save('book', book); finish(cur); } }, t))),
+        sugg.length > 0 && h('div', { class: 'sec' },
+          h('p', {}, cur ? 'Autres contacts possibles' : 'Contacts possibles'),
+          sugg.map(ct => h('button', { class: 'opt', onclick: () => { assign(call, ct); finish(ct); } },
+            h('b', {}, ct.label), ' · ' + ct.tel + (ct.tels.length > 1 ? ` (+${ct.tels.length - 1})` : '')))),
+        hasPicker && h('div', { class: 'sec' },
+          h('p', {}, 'Pas dans la liste ?'),
+          h('button', { class: 'wide primary', onclick: pickFromPhone }, '📇 Chercher dans le répertoire')),
+        h('div', { class: 'sec' }, h('p', {}, 'Ou saisis le numéro'), telInput),
+        h('div', { class: 'row' },
+          h('button', { class: 'ghost', onclick: () => finish(null) }, 'Annuler'),
+          h('button', { class: 'primary', onclick: () => {
+            const t = telInput.value.trim();
+            if (t.replace(/\D/g, '').length < 4) return toast('Numéro invalide');
+            const ct = upsert(cur ? cur.label : call.name, [t], t); assign(call, ct); finish(ct);
+          } }, 'Enregistrer')));
+    };
+    showMain();
+    dlg.showModal();
+  });
+}
+
+// ================= Dictée vocale =================
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+const mic = document.getElementById('mic');
+const live = document.getElementById('live');
+let rec = null;
+mic.onclick = () => {
+  if (!SR) { toast('Dictée indisponible ici, tape la commande.'); document.getElementById('cmd').focus(); return; }
+  if (rec) { rec.stop(); return; }
+  rec = new SR();
+  rec.lang = 'fr-FR';
+  rec.interimResults = true;
+  rec.onresult = e => {
+    const r = e.results[e.results.length - 1];
+    live.textContent = '« ' + r[0].transcript + ' »';
+    if (r.isFinal) add(r[0].transcript);
+  };
+  rec.onerror = e => { if (e.error !== 'no-speech' && e.error !== 'aborted') toast('Micro : ' + e.error); };
+  rec.onend = () => { rec = null; mic.classList.remove('on'); setTimeout(() => live.textContent = '', 2500); };
+  rec.start();
+  mic.classList.add('on');
+  live.textContent = 'J’écoute…';
+};
+
+document.getElementById('typed').onsubmit = e => {
+  e.preventDefault();
+  const v = document.getElementById('cmd').value;
+  if (v.trim()) { add(v); document.getElementById('cmd').value = ''; }
+};
+
+// ================= Bandeau de message =================
+let toastTimer;
+function toast(msg, action, fn) {
+  const t = document.getElementById('toast'), b = document.getElementById('toastBtn');
+  document.getElementById('toastMsg').textContent = msg;
+  b.textContent = action || ''; b.style.display = action ? '' : 'none';
+  b.onclick = () => { t.style.display = 'none'; fn && fn(); };
+  t.style.display = 'flex';
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.style.display = 'none', 4000);
+}
+
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
+render();
+</script>
+</body>
+</html>
